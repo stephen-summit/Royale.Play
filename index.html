@@ -1,0 +1,325 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    
+    <title>Truth or Dare Royale | Stephen Summit</title>
+    <link rel="icon" type="image/png" href="web_logo.jpg">
+    <link rel="apple-touch-icon" href="web_logo.jpg">
+
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://unpkg.com/peerjs@1.5.2/dist/peerjs.min.js"></script>
+    <style>
+        body { 
+            margin: 0; padding: 0; min-height: 100vh;
+            background: url('1.gif') no-repeat center center fixed; background-size: cover;
+            font-family: 'Inter', sans-serif; position: relative;
+            transition: background 0.6s ease; overflow-x: hidden;
+        }
+        body::before {
+            content: ""; position: absolute; top: 0; left: 0; right: 0; bottom: 0;
+            background: rgba(10, 10, 18, 0.85); z-index: -1;
+        }
+        .game-active { background: url('3.gif') no-repeat center center fixed !important; background-size: cover !important; }
+        .about-active { background: url('2.gif') no-repeat center center fixed !important; background-size: cover !important; }
+
+        #table-container { width: 85vw; height: 85vw; max-width: 450px; max-height: 450px; }
+        #bottle { width: 25%; height: auto; transition: transform 4s cubic-bezier(0.15, 0, 0.15, 1); }
+
+        .proof-img { max-width: 100%; height: auto; border-radius: 0.75rem; }
+        
+        @media (max-width: 640px) {
+            #table-container { width: 75vw; height: 75vw; max-width: 280px; max-height: 280px; }
+            #bottle { width: 30%; }
+        }
+
+        @media (max-width: 480px) {
+            #table-container { width: 65vw; height: 65vw; max-width: 240px; max-height: 240px; }
+            .text-3xl { font-size: 1.5rem; }
+        }
+
+        .player-badge {
+            position: absolute; transform: translate(-50%, -50%);
+            background: rgba(255, 255, 255, 0.1); backdrop-filter: blur(10px);
+            border: 1px solid rgba(255,255,255,0.2); padding: 8px 16px;
+            border-radius: 99px; font-weight: 800; font-size: 12px; color: white;
+            white-space: nowrap; box-shadow: 0 4px 15px rgba(0,0,0,0.5);
+        }
+
+        .active-turn { border-color: #fbbf24; box-shadow: 0 0 20px #fbbf24; color: #fbbf24; transform: translate(-50%, -50%) scale(1.1); }
+        .glass-card { background: rgba(31, 41, 55, 0.5); backdrop-filter: blur(20px); border: 1px solid rgba(255,255,255,0.1); }
+    </style>
+</head>
+<body class="text-white flex flex-col" id="main-body">
+
+    <nav class="w-full bg-gray-950/60 backdrop-blur-md border-b border-white/10 p-3 sm:p-4 flex justify-between items-center sticky top-0 z-50">
+        <div class="w-8 sm:w-10"></div>
+        <h1 class="text-xs sm:text-base font-black text-yellow-500 tracking-widest italic uppercase">Truth or Dare Royale</h1>
+        <button onclick="toggleAbout(true)" class="text-[8px] sm:text-[9px] font-bold bg-white/10 px-3 sm:px-4 py-1.5 sm:py-2 rounded-full border border-white/20 uppercase">About</button>
+    </nav>
+
+    <main class="flex-grow flex flex-col items-center p-3 sm:p-4 overflow-x-hidden">
+        <div id="setup-screen" class="w-full max-w-sm mt-4 sm:mt-6 space-y-3 sm:space-y-4 px-2 sm:px-0">
+            <div class="glass-card p-4 sm:p-6 rounded-[2.5rem] shadow-2xl space-y-3 sm:space-y-4 text-center">
+                <input id="player-name" type="text" placeholder="Enter Nickname" class="w-full p-3 sm:p-4 rounded-xl bg-gray-900 border border-white/10 outline-none focus:border-yellow-500 text-center font-bold text-sm">
+                <div class="bg-blue-600/10 p-3 sm:p-4 rounded-2xl border border-blue-500/20 text-center">
+                    <p class="text-[9px] sm:text-[10px] font-bold text-blue-400 mb-2 uppercase">HOST PRIVATE ROOM</p>
+                    <select id="player-count" class="w-full p-2 sm:p-3 mb-2 sm:mb-3 rounded-lg bg-gray-900 border border-white/10 text-center font-bold text-sm">
+                        <option value="2">2 Players</option><option value="4">4 Players</option><option value="6">6 Players</option>
+                    </select>
+                    <button onclick="startSession(true)" class="w-full bg-blue-600 p-2 sm:p-3 rounded-xl font-black uppercase active:scale-95 transition-all text-sm">Create Room</button>
+                </div>
+                <div class="flex gap-2">
+                    <input id="join-code" type="text" placeholder="Code" class="w-full p-2 sm:p-3 rounded-xl bg-gray-900 border border-white/10 text-center font-mono text-sm">
+                    <button onclick="startSession(false)" class="bg-emerald-600 px-4 sm:px-6 rounded-xl font-black active:scale-95 transition-all text-sm">JOIN</button>
+                </div>
+            </div>
+        </div>
+
+        <div id="game-board" class="hidden w-full max-w-lg flex flex-col items-center px-2 sm:px-0">
+            <div class="flex justify-between w-full mb-2 gap-2">
+                <div class="flex gap-2">
+                    <button onclick="quitGame()" class="bg-rose-600/85 px-2 sm:px-3 py-1 sm:py-1.5 rounded-full text-[8px] sm:text-[9px] font-black uppercase">Quit</button>
+                    <button onclick="copyInvite()" class="bg-blue-600/80 px-2 sm:px-3 py-1 sm:py-1.5 rounded-full text-[8px] sm:text-[9px] font-black uppercase">🔗 Invite</button>
+                </div>
+                <div class="bg-gray-800/80 px-2 sm:px-3 py-1 sm:py-1.5 rounded-full border border-white/10 text-[8px] sm:text-[9px] font-bold uppercase">ID: <span id="display-code" class="text-yellow-500">----</span></div>
+            </div>
+
+            <div id="turn-status" class="w-full text-center mb-2 text-[10px] sm:text-xs font-black uppercase tracking-widest text-yellow-400">⭐ Your Turn</div>
+            
+            <div class="relative bg-white/[0.03] rounded-full border-[6px] border-gray-900/80 flex items-center justify-center my-4 shadow-2xl" id="table-container">
+                <img id="bottle" src="https://img.icons8.com/color/160/wine-bottle.png" class="cursor-pointer" onclick="handleSpinRequest()">
+            </div>
+
+            <div id="action-bar" class="hidden w-full bg-yellow-600/20 border border-yellow-500/30 p-2 sm:p-3 rounded-xl sm:rounded-2xl mb-3 sm:mb-4 text-center">
+                <label for="proof-input" class="bg-yellow-600 px-4 sm:px-6 py-1.5 sm:py-2 rounded-lg text-[9px] sm:text-[10px] font-black cursor-pointer inline-block uppercase tracking-widest">📷 Upload Proof</label>
+                <input type="file" id="proof-input" accept="image/*" class="hidden" onchange="uploadProof(this)">
+            </div>
+
+            <div class="w-full glass-card rounded-[2rem] p-3 sm:p-4 flex flex-col h-40 sm:h-56 shadow-2xl">
+                <div id="chat-box" class="flex-1 overflow-y-auto space-y-2 p-1 text-xs"></div>
+                <div class="flex gap-1 sm:gap-2 bg-gray-900/60 p-1 rounded-xl mt-2 border border-white/5">
+                    <input id="chat-input" type="text" placeholder="Chat..." class="flex-1 bg-transparent p-1.5 sm:p-2 outline-none text-white text-sm">
+                    <button onclick="sendMessage()" class="bg-blue-600 px-3 sm:px-4 rounded-lg font-black text-xs">SEND</button>
+                </div>
+            </div>
+        </div>
+    </main>
+
+    <footer class="w-full py-4 sm:py-6 border-t border-white/5 bg-black/40 text-center mt-auto">
+        <p class="text-gray-500 text-[7px] sm:text-[8px] uppercase tracking-[0.2em] sm:tracking-[0.3em]">© 2026 Truth or Dare Royale | Developed by <span class="text-gray-300 font-bold italic">Stephen Summit</span></p>
+    </footer>
+
+    <div id="about-modal" class="hidden fixed inset-0 z-[100] flex items-center justify-center p-4 bg-black/95 backdrop-blur-2xl overflow-y-auto">
+        <div class="bg-[#0f111a] border border-white/5 w-full max-w-4xl rounded-[2.5rem] shadow-2xl flex flex-col md:flex-row relative my-4">
+            <button onclick="toggleAbout(false)" class="absolute top-6 left-6 text-gray-500 hover:text-white text-2xl z-20">✕</button>
+            
+            <div class="p-4 sm:p-6 md:p-12 flex-1 flex flex-col">
+                <h2 class="text-2xl sm:text-3xl font-black text-yellow-500 mb-6 italic uppercase tracking-tighter">ABOUT ROYALE</h2>
+                
+                <div class="bg-[#0c0e15] p-4 sm:p-5 rounded-2xl border-l-4 border-yellow-500 mb-6 sm:mb-8">
+                    <h3 class="text-white font-bold text-xs mb-1 tracking-widest uppercase">TOTAL PRIVACY</h3>
+                    <p class="text-gray-400 text-xs leading-relaxed">
+                        Your party moments should stay between you and your friends. We use <span class="text-yellow-500 font-bold">Peer-to-Peer (P2P)</span> technology to ensure your data never touches a server.
+                    </p>
+                </div>
+
+                <div class="space-y-3 sm:space-y-4 text-gray-400 text-xs leading-relaxed mb-6 sm:mb-10">
+                    <p>Unlike traditional social apps, <span class="text-white font-bold uppercase">No Database</span> means <span class="text-white font-bold uppercase">No Logs</span>. Your chats, photos, and secrets are transient—they exist only for the duration of your live session.</p>
+                    <p class="italic opacity-60">"Experience authentic digital fun where 'what happens in Royale, stays in Royale.'"</p>
+                </div>
+
+                <div class="border-t border-white/5 pt-4 sm:pt-6 mb-4 sm:mb-6">
+                    <p class="text-[9px] font-black text-blue-400 uppercase tracking-[0.2em] mb-1 italic">ARCHITECT & DEVELOPER</p>
+                    <p class="text-white font-black text-xl sm:text-2xl uppercase tracking-tighter">STEPHEN SUMMIT</p>
+                    <p class="text-gray-500 text-xs font-medium">Final Year CSE | Veltech University</p>
+                </div>
+
+                <div class="md:hidden flex flex-col items-center mb-8">
+                    <img src="Dev.jpeg" onerror="this.src='https://via.placeholder.com/300x400?text=Stephen+Summit'" class="w-32 sm:w-40 h-40 sm:h-48 object-cover rounded-[2rem] border-2 border-white/10 shadow-2xl mb-3">
+                    <p class="text-[9px] text-gray-500 font-black uppercase tracking-[0.4em] italic">DEV PROFILE</p>
+                </div>
+
+                <div class="bg-[#141721] p-4 sm:p-6 rounded-2xl sm:rounded-3xl border border-white/5 text-center mt-auto">
+                    <p class="text-gray-400 text-[10px] mb-4 sm:mb-5 italic">"Your feedback fuels the next update—reach out with your thoughts and suggestions."</p>
+                    <a href="mailto:explorergama07@gmail.com" class="inline-block bg-[#d4910b] hover:bg-yellow-500 transition-all px-6 sm:px-12 py-2 sm:py-3.5 rounded-xl sm:rounded-2xl text-[9px] sm:text-[10px] font-black uppercase tracking-widest shadow-xl">✉️ GET IN TOUCH</a>
+                </div>
+            </div>
+
+            <div class="hidden md:flex md:w-72 lg:w-80 bg-[#12151f] items-center justify-center border-l border-white/5 p-6 md:p-10 flex-shrink-0">
+                <div class="text-center">
+                    <div class="relative mb-6">
+                        <img src="Dev.jpeg" onerror="this.src='https://via.placeholder.com/300x400?text=Stephen+Summit'" class="w-40 sm:w-48 md:w-56 h-52 sm:h-60 md:h-72 object-cover rounded-[2.5rem] border-2 border-white/10 shadow-2xl">
+                        <div class="absolute bottom-3 right-3 bg-blue-600 px-3 py-1 rounded-full text-[8px] font-black uppercase tracking-widest">DEVELOPER</div>
+                    </div>
+                    <p class="text-[10px] text-gray-500 font-black uppercase tracking-[0.5em] italic">DEV PROFILE</p>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // LOGIC PRESERVED FOR FULL FUNCTIONALITY
+        let peer, conn, myName, myId, maxPlayers, isHost, players = [], currentRotation = 0, currentTurnOwner = "", isGameStarted = false;
+
+        function toggleAbout(show) {
+            const body = document.getElementById('main-body'), modal = document.getElementById('about-modal');
+            modal.classList.toggle('hidden', !show);
+            if (show) { body.classList.add('about-active'); body.classList.remove('game-active'); }
+            else { body.classList.remove('about-active'); if (isGameStarted) body.classList.add('game-active'); }
+        }
+
+        function startSession(hostMode) {
+            myName = document.getElementById('player-name').value.trim();
+            if (!myName) return alert("Nickname required!");
+
+            const joinCodeInput = document.getElementById('join-code').value.trim();
+            if (!hostMode) {
+                if (!joinCodeInput) return alert("Room ID required to join!");
+                if (!/^\d{4}$/.test(joinCodeInput)) return alert("Enter a valid 4-digit Room ID.");
+            }
+
+            isHost = hostMode;
+            myId = isHost ? Math.floor(1000 + Math.random() * 9000).toString() : joinCodeInput;
+            maxPlayers = parseInt(document.getElementById('player-count').value);
+            peer = isHost ? new Peer('room-' + myId) : new Peer();
+            peer.on('open', (id) => {
+                isGameStarted = true;
+                document.getElementById('setup-screen').classList.add('hidden');
+                document.getElementById('game-board').classList.remove('hidden');
+                document.getElementById('main-body').classList.add('game-active');
+                document.getElementById('display-code').innerText = myId;
+                if(isHost) { players.push({ name: myName, id: id }); currentTurnOwner = myName; updateTurnUI(); renderPlayers(); } 
+                else { conn = peer.connect('room-' + myId); setupConnection(); }
+            });
+            peer.on('connection', (c) => { conn = c; setupConnection(); });
+        }
+
+        function setupConnection() {
+            conn.on('open', () => { if(!isHost) conn.send({ type: 'join-request', name: myName }); });
+            conn.on('data', (data) => {
+                if (data.type === 'join-request' && isHost) {
+                    players.push({ name: data.name, id: conn.peer });
+                    broadcast({ type: 'sync', list: players, max: maxPlayers, turn: currentTurnOwner });
+                    renderPlayers();
+                }
+                if (data.type === 'sync') { players = data.list; maxPlayers = data.max; currentTurnOwner = data.turn; renderPlayers(); updateTurnUI(); }
+                if (data.type === 'chat') addChatMessage(data.user, data.msg, data.img);
+                if (data.type === 'spin') performSpin(data.deg, data.winner);
+            });
+        }
+
+        function broadcast(data) { if(conn && conn.open) conn.send(data); }
+
+        function renderPlayers() {
+            const container = document.getElementById('table-container');
+            document.querySelectorAll('.player-badge').forEach(el => el.remove());
+            players.forEach((p, i) => {
+                const angle = (i / maxPlayers) * (2 * Math.PI) - (Math.PI / 2);
+                const radius = container.offsetWidth / 2.8;
+                const x = (container.offsetWidth / 2) + radius * Math.cos(angle);
+                const y = (container.offsetHeight / 2) + radius * Math.sin(angle);
+                const badge = document.createElement('div');
+                badge.className = `player-badge ${p.name === currentTurnOwner ? 'active-turn' : ''}`;
+                badge.style.left = `${x}px`; badge.style.top = `${y}px`;
+                badge.innerText = p.name;
+                container.appendChild(badge);
+            });
+        }
+
+        function updateTurnUI() {
+            const status = document.getElementById('turn-status'), actionBar = document.getElementById('action-bar'), bottle = document.getElementById('bottle');
+            if (!status || !actionBar || !bottle) return;
+            if (currentTurnOwner === myName) { status.innerText = "⭐ YOUR TURN"; actionBar.classList.remove('hidden'); bottle.style.opacity = "1"; bottle.style.cursor = "pointer"; }
+            else { status.innerText = `${currentTurnOwner}'s Turn`; actionBar.classList.add('hidden'); bottle.style.opacity = "0.4"; bottle.style.cursor = "not-allowed"; }
+        }
+
+        function handleSpinRequest() {
+            if (currentTurnOwner !== myName) return;
+            const winnerIdx = Math.floor(Math.random() * players.length);
+            const winnerName = players[winnerIdx].name;
+            const finalDeg = 1800 + ((winnerIdx / maxPlayers) * 360);
+            broadcast({ type: 'spin', deg: finalDeg, winner: winnerName });
+            performSpin(finalDeg, winnerName);
+        }
+
+        function performSpin(deg, winnerName) {
+            currentRotation += deg;
+            document.getElementById('bottle').style.transform = `rotate(${currentRotation}deg)`;
+            setTimeout(() => {
+                currentTurnOwner = winnerName;
+                addChatMessage("SYSTEM", `🎯 TURN FOR: ${winnerName.toUpperCase()}`);
+                renderPlayers(); updateTurnUI();
+            }, 4000);
+        }
+
+        function sendMessage() {
+            const input = document.getElementById('chat-input');
+            if (!input.value) return;
+            broadcast({ type: 'chat', user: myName, msg: input.value });
+            addChatMessage("You", input.value);
+            input.value = '';
+        }
+
+        function uploadProof(input) {
+            const file = input.files[0];
+            if (!file) return;
+            const reader = new FileReader();
+            reader.onload = (e) => {
+                broadcast({ type: 'chat', user: myName, msg: "Shared Proof! ✅", img: e.target.result });
+                addChatMessage("You", "Shared Proof! ✅", e.target.result);
+                // Allow selecting the same file again in a later turn.
+                input.value = '';
+            };
+            reader.readAsDataURL(file);
+        }
+
+        function addChatMessage(user, msg, imgData = null) {
+            const box = document.getElementById('chat-box');
+            let content = `<div class="bg-white/5 p-2 rounded-xl mb-1 shadow-md"><span class="font-bold ${user === 'You' ? 'text-blue-400' : (user === 'SYSTEM' ? 'text-yellow-500' : 'text-emerald-400')} tracking-widest text-[10px] uppercase">${user}:</span> <span class="text-white/80">${msg}</span>`;
+            if (imgData) content += `<br><img src="${imgData}" class="proof-img shadow-2xl">`;
+            content += `</div>`;
+            box.innerHTML += content;
+            box.scrollTop = box.scrollHeight;
+        }
+
+        function copyInvite() {
+            const url = `${window.location.origin}${window.location.pathname}?room=${myId}`;
+            navigator.clipboard.writeText(url).then(() => alert("Invite link copied!"));
+        }
+
+        function quitGame() {
+            if (!confirm("Quit this game session?")) return;
+
+            try {
+                if (conn) conn.close();
+                if (peer) peer.destroy();
+            } catch (e) {
+                console.warn("Quit cleanup warning:", e);
+            }
+
+            peer = null;
+            conn = null;
+            myId = "";
+            players = [];
+            currentRotation = 0;
+            currentTurnOwner = "";
+            isGameStarted = false;
+
+            document.getElementById('setup-screen').classList.remove('hidden');
+            document.getElementById('game-board').classList.add('hidden');
+            document.getElementById('main-body').classList.remove('game-active');
+            document.getElementById('display-code').innerText = '----';
+            document.getElementById('chat-box').innerHTML = '';
+            document.getElementById('chat-input').value = '';
+            document.getElementById('bottle').style.transform = 'rotate(0deg)';
+            document.getElementById('bottle').style.opacity = '1';
+            document.getElementById('bottle').style.cursor = 'pointer';
+            document.getElementById('action-bar').classList.add('hidden');
+            document.getElementById('turn-status').innerText = '⭐ Your Turn';
+            document.querySelectorAll('.player-badge').forEach(el => el.remove());
+        }
+    </script>
+</body>
+</html>
